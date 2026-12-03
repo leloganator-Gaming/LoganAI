@@ -55,14 +55,25 @@ jobs:
           python-version: "3.11"
           cache: pip
           cache-dependency-path: requirements-export.txt
-      - name: Install model export and validation dependencies
-        run: python -m pip install -r requirements-export.txt
+      - name: Install model export, validation and test dependencies
+        run: python -m pip install -r requirements-export.txt pytest
       - name: Prepare the French knowledge base for the browser
         run: cp data/train_corpus.txt docs/knowledge.txt
       - name: Train the browser model on the expanded corpus
         run: python -m loganai.training --steps 2400 --batch-size 2 --eval-interval 100 --save-interval 800
+      - name: Test synthesis training, inference and evaluation metrics
+        run: pytest -q tests/test_synthesis_training.py tests/test_synthesis_inference.py tests/test_synthesis_evaluation.py
       - name: Train the independent synthesis model from scratch
         run: python -m loganai.synthesis_training --steps 800 --batch-size 4 --eval-interval 100
+      - name: Evaluate generated summaries on held-out documents
+        run: python -m loganai.synthesis_evaluation --output reports/synthesis-evaluation.json
+      - name: Archive synthesis quality report
+        uses: actions/upload-artifact@v4
+        with:
+          name: loganai-synthesis-quality-report
+          path: reports/synthesis-evaluation.json
+          if-no-files-found: error
+          retention-days: 30
       - name: Export conversation and synthesis models to ONNX
         run: python export_onnx.py
       - name: Validate ONNX model
