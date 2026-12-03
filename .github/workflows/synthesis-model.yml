@@ -10,10 +10,12 @@ on:
     paths:
       - "loganai/synthesis_training.py"
       - "loganai/synthesis_inference.py"
+      - "loganai/synthesis_evaluation.py"
       - "data/synthesis_train.jsonl"
       - "data/synthesis_validation.jsonl"
       - "tests/test_synthesis_training.py"
       - "tests/test_synthesis_inference.py"
+      - "tests/test_synthesis_evaluation.py"
       - ".github/workflows/synthesis-model.yml"
   workflow_dispatch:
     inputs:
@@ -45,13 +47,22 @@ jobs:
           python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.2.2
           python -m pip install pytest numpy
       - name: Vérifier les données et l'inférence
-        run: pytest -q tests/test_synthesis_training.py tests/test_synthesis_inference.py
+        run: pytest -q tests/test_synthesis_training.py tests/test_synthesis_inference.py tests/test_synthesis_evaluation.py
       - name: Entraîner le modèle de synthèse depuis zéro
         run: >-
           python -m loganai.synthesis_training
           --steps "$SYNTHESIS_STEPS"
           --batch-size 4
           --eval-interval 100
+      - name: Mesurer la qualité des résumés sur les données de validation
+        run: python -m loganai.synthesis_evaluation --output reports/synthesis-evaluation.json
+      - name: Conserver le rapport de qualité
+        uses: actions/upload-artifact@v4
+        with:
+          name: loganai-synthesis-evaluation
+          path: reports/synthesis-evaluation.json
+          if-no-files-found: error
+          retention-days: 30
       - name: Conserver les poids entraînés
         uses: actions/upload-artifact@v4
         with:
